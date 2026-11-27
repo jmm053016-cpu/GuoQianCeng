@@ -6,7 +6,7 @@ import { catalogApi, type Category, type Product } from './api/catalog'
 import { fetchOrders, type AdminOrder } from './api/orders'
 import { fetchDashboardSummary, type DashboardSummary } from './api/dashboard'
 import { fetchShop, updateShop, type ShopSettings } from './api/shop'
-import { fetchReservations, type ReservationSlot } from './api/reservations'
+import { createReservation, fetchReservations, type ReservationSlot } from './api/reservations'
 
 const activeMenu = ref('dashboard')
 const catalogTab = ref('all')
@@ -23,6 +23,32 @@ const shopLoading = ref(false)
 const shopSaving = ref(false)
 const slots = ref<ReservationSlot[]>([])
 const slotsLoading = ref(false)
+const slotDialog = ref(false)
+const slotSaving = ref(false)
+const slotForm = ref({ bookingDate: '', startTime: '', endTime: '', capacity: 1 })
+
+function openSlotDialog() {
+  slotForm.value = { bookingDate: '', startTime: '', endTime: '', capacity: 1 }
+  slotDialog.value = true
+}
+
+async function saveSlot() {
+  if (!slotForm.value.bookingDate || !slotForm.value.startTime || !slotForm.value.endTime) {
+    ElMessage.warning('请填写日期和起止时间')
+    return
+  }
+  slotSaving.value = true
+  try {
+    await createReservation(slotForm.value)
+    slotDialog.value = false
+    ElMessage.success('档期已保存')
+    await Promise.all([loadReservations(), loadDashboard()])
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '新增档期失败')
+  } finally {
+    slotSaving.value = false
+  }
+}
 const orders = ref<AdminOrder[]>([])
 const orderLoading = ref(false)
 const orderError = ref('')
@@ -102,11 +128,22 @@ onMounted(loadShop); onMounted(loadReservations)
       <el-main class="content">
         <template v-if="activeMenu === 'dashboard'">
           <section class="command-strip">
-            <div class="command-copy"><span class="eyebrow">今日制作台 · 11月27日 星期五</span><h2>把今天的甜，安排得刚刚好。</h2><p>优先处理待确认订单，下午档期还有 8 个制作名额。</p><div class="command-progress"><span><i></i></span><small>今日制作容量 12 / 20</small></div></div>
-            <div class="command-orbit"><div class="orbit-ring"></div><div class="orbit-cake">✦</div><span class="orbit-note note-one">待确认 <b>6</b></span><span class="orbit-note note-two">下午档 <b>8</b></span></div>
+            <div class="command-copy">
+              <span class="eyebrow">{{ dashboard.production?.bookingDate }}</span>
+              <h2>今日制作台</h2>
+              <template v-if="dashboard.production">
+                <p v-if="dashboard.production.slotCount">今日开放 {{ dashboard.production.slotCount }} 个时段</p>
+                <p v-else>今日暂无开放档期</p>
+                <div v-if="dashboard.production.capacity" class="command-progress">
+                  <span><i :style="{ width: (100 * dashboard.production.occupied / dashboard.production.capacity) + '%' }"></i></span>
+                  <small>已占用 {{ dashboard.production.occupied }} / {{ dashboard.production.capacity }}</small>
+                </div>
+              </template>
+              <p v-else>等待获取档期数据</p>
+            </div>
           </section>
           <div class="metric-grid">
-            <el-card v-for="metric in [{ label: '今日订单', value: dashboard.todayOrderCount, note: '来自今日预约订单', class: 'blue' }, { label: '今日营业额', value: `¥${Number(dashboard.todayRevenue).toFixed(2)}`, note: '按已支付金额统计', class: 'cyan' }, { label: '待处理订单', value: dashboard.pendingOrderCount, note: '待支付或待确认', class: 'orange' }, { label: '本月完成订单', value: dashboard.monthOrderCount, note: '按本月创建时间统计', class: 'green' }]" :key="metric.label" class="metric-card">
+            <el-card v-for="metric in [{ label: '今日订单', value: dashboard.todayOrderCount, note: '来自今日预约订单', class: 'blue' }, { label: '今日营业额', value: `¥${Number(dashboard.todayRevenue).toFixed(2)}`, note: '按已支付金额统计', class: 'cyan' }, { label: '待处理订单', value: dashboard.pendingOrderCount, note: '待支付或待确认', class: 'orange' }, { label: '本月新增订单', value: dashboard.monthOrderCount, note: '按本月创建时间统计', class: 'green' }]" :key="metric.label" class="metric-card">
               <div class="metric-icon" :class="metric.class"><ShoppingBag /></div><div><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong><small>{{ metric.note }}</small></div>
             </el-card>
           </div>
@@ -151,7 +188,19 @@ onMounted(loadShop); onMounted(loadReservations)
           </el-dialog>
         </template>
         <template v-else-if="activeMenu === 'reservations'">
-          <el-card class="panel-card catalog-card" shadow="never"><template #header><div class="panel-header"><strong>预约档期</strong><el-button type="primary" plain>新增档期</el-button></div></template><el-alert title="档期容量由已确认订单占用，调整前请先核对当天制作安排" type="info" show-icon :closable="false" /><el-table v-loading="slotsLoading" :data="slots" empty-text="暂无未来档期，请先新增预约时段" size="large"><el-table-column prop="bookingDate" label="日期" width="150" /><el-table-column label="时间段" width="180"><template #default="scope">{{ scope.row.startTime }} - {{ scope.row.endTime }}</template></el-table-column><el-table-column label="容量" width="150"><template #default="scope">{{ scope.row.occupiedCount }} / {{ scope.row.capacity }}</template></el-table-column><el-table-column label="状态" width="110"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'success' : 'info'">{{ scope.row.status === 'OPEN' ? '开放' : '关闭' }}</el-tag></template></el-table-column></el-table></el-card>
+          <el-card class="panel-card catalog-card" shadow="never"><template #header><div class="panel-header"><strong>预约档期</strong><el-button type="primary" plain @click="openSlotDialog">新增档期</el-button></div></template><el-alert title="容量列显示已占用名额和该时段总容量" type="info" show-icon :closable="false" /><el-table v-loading="slotsLoading" :data="slots" empty-text="暂无未来档期，请先新增预约时段" size="large"><el-table-column prop="bookingDate" label="日期" width="150" /><el-table-column label="时间段" width="180"><template #default="scope">{{ scope.row.startTime }} - {{ scope.row.endTime }}</template></el-table-column><el-table-column label="容量" width="150"><template #default="scope">{{ scope.row.occupiedCount }} / {{ scope.row.capacity }}</template></el-table-column><el-table-column label="状态" width="110"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'success' : 'info'">{{ scope.row.status === 'OPEN' ? '开放' : '关闭' }}</el-tag></template></el-table-column></el-table></el-card>
+          <el-dialog v-model="slotDialog" title="新增预约档期" width="440px">
+            <el-form label-width="90px" @submit.prevent="saveSlot">
+              <el-form-item label="预约日期"><el-date-picker v-model="slotForm.bookingDate" value-format="YYYY-MM-DD" /></el-form-item>
+              <el-form-item label="开始时间"><el-input v-model="slotForm.startTime" type="time" /></el-form-item>
+              <el-form-item label="结束时间"><el-input v-model="slotForm.endTime" type="time" /></el-form-item>
+              <el-form-item label="制作容量"><el-input-number v-model="slotForm.capacity" :min="1" :precision="0" /></el-form-item>
+            </el-form>
+            <template #footer>
+              <el-button @click="slotDialog = false">取消</el-button>
+              <el-button type="primary" :loading="slotSaving" @click="saveSlot">保存档期</el-button>
+            </template>
+          </el-dialog>
         </template>
         <template v-else-if="activeMenu === 'shop'">
           <el-card v-loading="shopLoading" class="panel-card settings-card" shadow="never"><template #header><div class="panel-header"><strong>门店设置</strong><el-button type="primary" :loading="shopSaving" @click="saveShop">保存设置</el-button></div></template><el-form label-width="120px" class="settings-form"><el-divider content-position="left">基础信息</el-divider><el-form-item label="门店名称"><el-input v-model="shopSettings.name" /></el-form-item><el-form-item label="联系电话"><el-input v-model="shopSettings.phone" /></el-form-item><el-form-item label="门店地址"><el-input v-model="shopSettings.address" /></el-form-item><el-form-item label="门店公告"><el-input v-model="shopSettings.announcement" type="textarea" :rows="3" /></el-form-item><el-divider content-position="left">履约方式</el-divider><el-form-item label="到店自提"><el-switch v-model="shopSettings.pickupEnabled" active-text="已开启" /></el-form-item><el-form-item label="配送服务"><el-switch v-model="shopSettings.deliveryEnabled" active-text="已开启" /></el-form-item></el-form></el-card>

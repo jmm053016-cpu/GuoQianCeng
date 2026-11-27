@@ -28,6 +28,13 @@ public class DashboardController {
         result.put("todayRevenue", scalarDecimal("SELECT COALESCE(SUM(paid_amount), 0) FROM cake_order WHERE shop_id = ? AND deleted = 0 AND booking_date = CURRENT_DATE", shopId));
         result.put("pendingOrderCount", scalarLong("SELECT COUNT(*) FROM cake_order WHERE shop_id = ? AND deleted = 0 AND order_status IN ('PENDING_PAYMENT', 'PENDING_ACCEPT')", shopId));
         result.put("monthOrderCount", scalarLong("SELECT COUNT(*) FROM cake_order WHERE shop_id = ? AND deleted = 0 AND created_at >= DATE_FORMAT(CURRENT_DATE, '%Y-%m-01')", shopId));
+        result.put("production", jdbcTemplate.queryForMap("""
+                SELECT CURRENT_DATE AS bookingDate, COUNT(*) AS slotCount,
+                       COALESCE(SUM(capacity), 0) AS capacity,
+                       COALESCE(SUM(occupied_count), 0) AS occupied
+                FROM reservation_slot
+                WHERE shop_id = ? AND deleted = 0 AND booking_date = CURRENT_DATE AND status = 'OPEN'
+                """, shopId));
         result.put("recentOrders", recentOrders(shopId));
         return ApiResponse.success(result, request.getHeader("X-Request-Id"));
     }
