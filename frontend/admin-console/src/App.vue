@@ -4,6 +4,7 @@ import { Calendar, DataAnalysis, Goods, House, List, Setting, ShoppingBag, User 
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { catalogApi, type Category, type Product } from './api/catalog'
 import { fetchOrders, type AdminOrder } from './api/orders'
+import { fetchDashboardSummary, type DashboardSummary } from './api/dashboard'
 
 const activeMenu = ref('dashboard')
 const catalogTab = ref('all')
@@ -26,11 +27,7 @@ const menuItems = [
   { key: 'reservations', label: '预约档期', icon: Calendar },
   { key: 'shop', label: '门店设置', icon: House },
 ]
-const recentOrders = [
-  { id: 'GC20261126001', customer: '林女士', type: '配送', amount: '¥268.00', status: '待确认' },
-  { id: 'GC20261126002', customer: '周先生', type: '到店自提', amount: '¥198.00', status: '制作中' },
-  { id: 'GC20261126003', customer: '陈女士', type: '配送', amount: '¥328.00', status: '待自提' },
-]
+const dashboard = ref<DashboardSummary>({ todayOrderCount: 0, todayRevenue: 0, pendingOrderCount: 0, monthOrderCount: 0, recentOrders: [] })
 const statusType = (status: string) => status === '制作中' ? 'warning' : status === '待自提' ? 'success' : 'primary'
 async function loadCatalog() {
   catalogLoading.value = true
@@ -73,6 +70,10 @@ async function loadOrders() {
   finally { orderLoading.value = false }
 }
 onMounted(loadOrders)
+async function loadDashboard() {
+  try { dashboard.value = await fetchDashboardSummary() } catch (error) { ElMessage.error(error instanceof Error ? error.message : '经营数据加载失败') }
+}
+onMounted(loadDashboard)
 </script>
 
 <template>
@@ -94,13 +95,13 @@ onMounted(loadOrders)
             <div class="command-orbit"><div class="orbit-ring"></div><div class="orbit-cake">✦</div><span class="orbit-note note-one">待确认 <b>6</b></span><span class="orbit-note note-two">下午档 <b>8</b></span></div>
           </section>
           <div class="metric-grid">
-            <el-card v-for="metric in [{ label: '今日订单', value: '18', note: '较昨日 +12%', class: 'blue' }, { label: '今日营业额', value: '¥4,286', note: '较昨日 +8.6%', class: 'cyan' }, { label: '待处理订单', value: '6', note: '需要及时确认', class: 'orange' }, { label: '本月完成订单', value: '326', note: '累计营业额 ¥68,420', class: 'green' }]" :key="metric.label" class="metric-card">
+            <el-card v-for="metric in [{ label: '今日订单', value: dashboard.todayOrderCount, note: '来自今日预约订单', class: 'blue' }, { label: '今日营业额', value: `¥${Number(dashboard.todayRevenue).toFixed(2)}`, note: '按已支付金额统计', class: 'cyan' }, { label: '待处理订单', value: dashboard.pendingOrderCount, note: '待支付或待确认', class: 'orange' }, { label: '本月完成订单', value: dashboard.monthOrderCount, note: '按本月创建时间统计', class: 'green' }]" :key="metric.label" class="metric-card">
               <div class="metric-icon" :class="metric.class"><ShoppingBag /></div><div><span>{{ metric.label }}</span><strong>{{ metric.value }}</strong><small>{{ metric.note }}</small></div>
             </el-card>
           </div>
           <div class="section-heading"><div><span class="section-kicker">需要关注</span><h3>今天的订单</h3></div><el-button type="primary" link @click="activeMenu = 'orders'">进入订单管理</el-button></div>
           <div class="content-grid">
-            <el-card class="panel-card" shadow="never"><template #header><div class="panel-header"><strong>近期订单</strong><el-button type="primary" link>查看全部</el-button></div></template><el-table :data="recentOrders" size="large"><el-table-column prop="id" label="订单号" min-width="150" /><el-table-column prop="customer" label="顾客" width="90" /><el-table-column prop="type" label="方式" width="100" /><el-table-column prop="amount" label="金额" width="110" /><el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="statusType(scope.row.status)" effect="light">{{ scope.row.status }}</el-tag></template></el-table-column></el-table></el-card>
+            <el-card class="panel-card" shadow="never"><template #header><div class="panel-header"><strong>近期订单</strong><el-button type="primary" link @click="activeMenu = 'orders'">查看全部</el-button></div></template><el-table :data="dashboard.recentOrders" size="large" empty-text="暂无订单"><el-table-column prop="orderNo" label="订单号" min-width="150" /><el-table-column prop="contactName" label="顾客" width="90" /><el-table-column prop="fulfillmentType" label="方式" width="100" /><el-table-column label="金额" width="110"><template #default="scope">¥{{ Number(scope.row.payableAmount || 0).toFixed(2) }}</template></el-table-column><el-table-column label="状态" width="100"><template #default="scope"><el-tag type="primary" effect="light">{{ scope.row.orderStatus }}</el-tag></template></el-table-column></el-table></el-card>
             <el-card class="panel-card quick-card" shadow="never"><template #header><div class="panel-header"><strong>快捷操作</strong><span class="panel-caption">常用工作</span></div></template><div class="quick-actions"><button @click="activeMenu = 'catalog'"><el-icon><Goods /></el-icon><span>新增商品</span><small>维护蛋糕与 SKU</small></button><button @click="activeMenu = 'reservations'"><el-icon><Calendar /></el-icon><span>设置档期</span><small>调整制作容量</small></button><button @click="activeMenu = 'orders'"><el-icon><List /></el-icon><span>处理订单</span><small>确认与安排履约</small></button><button @click="activeMenu = 'shop'"><el-icon><House /></el-icon><span>门店设置</span><small>配送与营业规则</small></button></div></el-card>
           </div>
         </template>
