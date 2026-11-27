@@ -1,0 +1,17 @@
+page {
+  background: #f6f7fa;
+  color: #222222;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 24rpx;
+  box-shadow: 0 8rpx 32rpx rgba(31, 42, 55, 0.06);
+}
+
+.primary-button {
+  background: #f36b2c;
+  color: #ffffff;
+  border-radius: 999rpx;
+}

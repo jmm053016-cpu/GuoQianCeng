@@ -1,0 +1,16 @@
+{
+  "description": "蛋糕预订点单小程序",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "./",
+  "srcMiniprogramRoot": "./",
+  "setting": {
+    "es6": true,
+    "minified": false,
+    "enhance": true,
+    "postcss": true,
+    "checkInvalidKey": true,
+    "checkSiteMap": true
+  },
+  "appid": "touristappid",
+  "projectname": "cake-ordering-miniprogram"
+}

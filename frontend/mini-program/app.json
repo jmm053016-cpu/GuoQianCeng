@@ -1,0 +1,25 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/catalog/catalog",
+    "pages/orders/orders",
+    "pages/profile/profile"
+  ],
+  "window": {
+    "navigationBarTitleText": "蛋糕预订",
+    "navigationBarBackgroundColor": "#F6F7FA",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F6F7FA"
+  },
+  "tabBar": {
+    "color": "#8C8C8C",
+    "selectedColor": "#F36B2C",
+    "backgroundColor": "#FFFFFF",
+    "list": [
+      { "pagePath": "pages/home/home", "text": "首页" },
+      { "pagePath": "pages/catalog/catalog", "text": "点单" },
+      { "pagePath": "pages/orders/orders", "text": "订单" },
+      { "pagePath": "pages/profile/profile", "text": "我的" }
+    ]
+  }
+}

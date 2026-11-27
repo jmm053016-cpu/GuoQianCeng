@@ -1,0 +1,2 @@
+.page { padding: 32rpx; }
+.empty { padding: 48rpx 32rpx; color: #888888; text-align: center; }

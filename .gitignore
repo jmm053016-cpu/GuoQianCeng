@@ -1,0 +1,21 @@
+# Java / Maven
+backend/target/
+
+# Node / Vite
+frontend/admin-console/node_modules/
+frontend/admin-console/dist/
+frontend/admin-console/.vite/
+
+# Local environment and secrets
+backend/.env
+frontend/admin-console/.env
+frontend/mini-program/project.private.config.json
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+
