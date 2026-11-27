@@ -5,6 +5,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { catalogApi, type Category, type Product } from './api/catalog'
 import { fetchOrders, type AdminOrder } from './api/orders'
 import { fetchDashboardSummary, type DashboardSummary } from './api/dashboard'
+import { fetchShop, updateShop, type ShopSettings } from './api/shop'
+import { fetchReservations, type ReservationSlot } from './api/reservations'
 
 const activeMenu = ref('dashboard')
 const catalogTab = ref('all')
@@ -16,6 +18,11 @@ const productDialogVisible = ref(false)
 const productSaving = ref(false)
 const editingProductId = ref<number | null>(null)
 const productForm = ref({ name: '', categoryId: 1, subtitle: '', minPrepareMinutes: 360 })
+const shopSettings = ref<ShopSettings>({ id: 1, name: '', phone: '', address: '', announcement: '', pickupEnabled: true, deliveryEnabled: false, status: 'OPEN' })
+const shopLoading = ref(false)
+const shopSaving = ref(false)
+const slots = ref<ReservationSlot[]>([])
+const slotsLoading = ref(false)
 const orders = ref<AdminOrder[]>([])
 const orderLoading = ref(false)
 const orderError = ref('')
@@ -74,6 +81,10 @@ async function loadDashboard() {
   try { dashboard.value = await fetchDashboardSummary() } catch (error) { ElMessage.error(error instanceof Error ? error.message : '经营数据加载失败') }
 }
 onMounted(loadDashboard)
+async function loadShop() { shopLoading.value = true; try { shopSettings.value = await fetchShop() } catch (error) { ElMessage.error(error instanceof Error ? error.message : '门店信息加载失败') } finally { shopLoading.value = false } }
+async function saveShop() { shopSaving.value = true; try { await updateShop(shopSettings.value); ElMessage.success('门店设置已保存') } catch (error) { ElMessage.error(error instanceof Error ? error.message : '门店设置保存失败') } finally { shopSaving.value = false } }
+async function loadReservations() { slotsLoading.value = true; try { slots.value = await fetchReservations() } catch (error) { ElMessage.error(error instanceof Error ? error.message : '预约档期加载失败') } finally { slotsLoading.value = false } }
+onMounted(loadShop); onMounted(loadReservations)
 </script>
 
 <template>
@@ -138,6 +149,12 @@ onMounted(loadDashboard)
             <el-form label-width="110px"><el-form-item label="商品名称"><el-input v-model="productForm.name" placeholder="例如：草莓奶油蛋糕" /></el-form-item><el-form-item label="商品分类"><el-select v-model="productForm.categoryId" style="width: 100%"><el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" /></el-select></el-form-item><el-form-item label="副标题"><el-input v-model="productForm.subtitle" placeholder="一句话介绍商品" /></el-form-item><el-form-item label="准备时间"><el-input-number v-model="productForm.minPrepareMinutes" :min="30" :step="30" /><span class="form-suffix">分钟</span></el-form-item></el-form>
             <template #footer><el-button @click="productDialogVisible = false">取消</el-button><el-button type="primary" :loading="productSaving" @click="saveProduct">保存</el-button></template>
           </el-dialog>
+        </template>
+        <template v-else-if="activeMenu === 'reservations'">
+          <el-card class="panel-card catalog-card" shadow="never"><template #header><div class="panel-header"><strong>预约档期</strong><el-button type="primary" plain>新增档期</el-button></div></template><el-alert title="档期容量由已确认订单占用，调整前请先核对当天制作安排" type="info" show-icon :closable="false" /><el-table v-loading="slotsLoading" :data="slots" empty-text="暂无未来档期，请先新增预约时段" size="large"><el-table-column prop="bookingDate" label="日期" width="150" /><el-table-column label="时间段" width="180"><template #default="scope">{{ scope.row.startTime }} - {{ scope.row.endTime }}</template></el-table-column><el-table-column label="容量" width="150"><template #default="scope">{{ scope.row.occupiedCount }} / {{ scope.row.capacity }}</template></el-table-column><el-table-column label="状态" width="110"><template #default="scope"><el-tag :type="scope.row.status === 'OPEN' ? 'success' : 'info'">{{ scope.row.status === 'OPEN' ? '开放' : '关闭' }}</el-tag></template></el-table-column></el-table></el-card>
+        </template>
+        <template v-else-if="activeMenu === 'shop'">
+          <el-card v-loading="shopLoading" class="panel-card settings-card" shadow="never"><template #header><div class="panel-header"><strong>门店设置</strong><el-button type="primary" :loading="shopSaving" @click="saveShop">保存设置</el-button></div></template><el-form label-width="120px" class="settings-form"><el-divider content-position="left">基础信息</el-divider><el-form-item label="门店名称"><el-input v-model="shopSettings.name" /></el-form-item><el-form-item label="联系电话"><el-input v-model="shopSettings.phone" /></el-form-item><el-form-item label="门店地址"><el-input v-model="shopSettings.address" /></el-form-item><el-form-item label="门店公告"><el-input v-model="shopSettings.announcement" type="textarea" :rows="3" /></el-form-item><el-divider content-position="left">履约方式</el-divider><el-form-item label="到店自提"><el-switch v-model="shopSettings.pickupEnabled" active-text="已开启" /></el-form-item><el-form-item label="配送服务"><el-switch v-model="shopSettings.deliveryEnabled" active-text="已开启" /></el-form-item></el-form></el-card>
         </template>
         <el-card v-else class="placeholder-card" shadow="never"><el-empty :description="`${menuItems.find((item) => item.key === activeMenu)?.label}模块正在接入`" /></el-card>
       </el-main>
