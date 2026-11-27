@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { Calendar, DataAnalysis, Goods, House, List, Setting, ShoppingBag, User } from '@element-plus/icons-vue'
 import { catalogApi, type Category, type Product } from './api/catalog'
+import { fetchOrders, type AdminOrder } from './api/orders'
 
 const activeMenu = ref('dashboard')
 const catalogTab = ref('all')
@@ -9,6 +10,10 @@ const categories = ref<Category[]>([])
 const products = ref<Product[]>([])
 const catalogLoading = ref(false)
 const catalogError = ref('')
+const orders = ref<AdminOrder[]>([])
+const orderLoading = ref(false)
+const orderError = ref('')
+const orderTab = ref('ALL')
 const menuItems = [
   { key: 'dashboard', label: '经营概览', icon: DataAnalysis },
   { key: 'orders', label: '订单管理', icon: List },
@@ -35,6 +40,14 @@ async function loadCatalog() {
   }
 }
 onMounted(loadCatalog)
+async function loadOrders() {
+  orderLoading.value = true
+  orderError.value = ''
+  try { orders.value = await fetchOrders(orderTab.value === 'ALL' ? undefined : orderTab.value) }
+  catch (error) { orderError.value = error instanceof Error ? error.message : '订单数据加载失败' }
+  finally { orderLoading.value = false }
+}
+onMounted(loadOrders)
 </script>
 
 <template>
@@ -60,6 +73,18 @@ onMounted(loadCatalog)
             <el-card class="panel-card" shadow="never"><template #header><div class="panel-header"><strong>近期订单</strong><el-button type="primary" link>查看全部</el-button></div></template><el-table :data="recentOrders" size="large"><el-table-column prop="id" label="订单号" min-width="150" /><el-table-column prop="customer" label="顾客" width="90" /><el-table-column prop="type" label="方式" width="100" /><el-table-column prop="amount" label="金额" width="110" /><el-table-column label="状态" width="100"><template #default="scope"><el-tag :type="statusType(scope.row.status)" effect="light">{{ scope.row.status }}</el-tag></template></el-table-column></el-table></el-card>
             <el-card class="panel-card quick-card" shadow="never"><template #header><strong>快捷操作</strong></template><div class="quick-actions"><button @click="activeMenu = 'catalog'"><el-icon><Goods /></el-icon><span>新增商品</span></button><button @click="activeMenu = 'reservations'"><el-icon><Calendar /></el-icon><span>设置档期</span></button><button @click="activeMenu = 'orders'"><el-icon><List /></el-icon><span>处理订单</span></button><button @click="activeMenu = 'shop'"><el-icon><House /></el-icon><span>门店设置</span></button></div></el-card>
           </div>
+        </template>
+        <template v-else-if="activeMenu === 'orders'">
+          <el-card class="panel-card catalog-card" shadow="never">
+            <template #header><div class="panel-header"><strong>订单管理</strong><el-button type="primary" plain>导出订单</el-button></div></template>
+            <el-tabs v-model="orderTab" @tab-change="loadOrders">
+              <el-tab-pane label="全部订单" name="ALL" /><el-tab-pane label="待支付" name="PENDING_PAYMENT" /><el-tab-pane label="待确认" name="PENDING_ACCEPT" /><el-tab-pane label="制作中" name="IN_PRODUCTION" /><el-tab-pane label="待配送/自提" name="READY" /><el-tab-pane label="已完成" name="COMPLETED" />
+            </el-tabs>
+            <el-alert v-if="orderError" :title="orderError" type="warning" show-icon :closable="false" />
+            <el-table v-loading="orderLoading" :data="orders" empty-text="暂无订单，顾客下单后会显示在这里" size="large">
+              <el-table-column prop="orderNo" label="订单号" min-width="170" /><el-table-column prop="contactName" label="顾客" width="90" /><el-table-column prop="fulfillmentType" label="履约方式" width="110" /><el-table-column prop="bookingDate" label="预约日期" width="120" /><el-table-column label="金额" width="110"><template #default="scope">¥{{ Number(scope.row.payableAmount || 0).toFixed(2) }}</template></el-table-column><el-table-column label="状态" width="130"><template #default="scope"><el-tag type="primary" effect="light">{{ scope.row.orderStatus }}</el-tag></template></el-table-column><el-table-column label="操作" width="100"><template #default><el-button type="primary" link>查看详情</el-button></template></el-table-column>
+            </el-table>
+          </el-card>
         </template>
         <template v-else-if="activeMenu === 'catalog'">
           <el-card class="panel-card catalog-card" shadow="never">
